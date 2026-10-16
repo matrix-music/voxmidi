@@ -1,0 +1,24 @@
+[project]
+name = "voxmidi"
+version = "0.1.0"
+description = "Real-time voice to MIDI"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.10"]    # tools/build_exe.ps1 -> dist/VoxMIDI/VoxMIDI.exe
+
+[project.scripts]
+voxmidi = "voxmidi.app:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["voxmidi*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# keep pytest's temporary files inside the project folder
+addopts = "--basetemp=.pytest_tmp -p no:cacheprovider"
