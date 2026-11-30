@@ -8,3 +8,6 @@ profiles/*.local.json
 *.egg-info/
 captures/
 .pytest_tmp/
+
+/logs/
+/voxmidi.log

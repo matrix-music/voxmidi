@@ -7,6 +7,7 @@ import html
 import json
 import logging
 import re
+import sys
 import time
 
 from PyQt6.QtCore import QLocale, QSettings, Qt, QTimer
@@ -74,6 +75,12 @@ BANNER_HTML = (
 BANNER_TEXT = ("<b>No MIDI port found.</b> VoxMIDI needs a virtual MIDI cable (loopMIDI) to reach your DAW: make a "
                "port named <b>VoxMIDI</b> there, enable it in FL Studio under <b>Options &gt; MIDI Settings</b>, "
                "then press <b>Refresh</b> in the device menu (top right). Hover for the steps.")
+
+
+if sys.platform == "darwin":
+    BANNER_HTML = BANNER_TEXT = ("<b>No MIDI output selected.</b> Choose <b>VoxMIDI (Virtual MIDI)</b> "
+                                 "in the MIDI output menu, then select VoxMIDI as an input in your DAW. "
+                                 "Built-in sounds also work without a DAW.")
 
 
 class MainWindow(WorkspaceMixin, CaptureMixin, QMainWindow):
@@ -281,6 +288,8 @@ class MainWindow(WorkspaceMixin, CaptureMixin, QMainWindow):
                                         "use this microphone.")
         self.exclusive_check.toggled.connect(self._on_exclusive_toggled)
         row.addWidget(self.exclusive_check)
+        if sys.platform == "darwin":
+            self.exclusive_check.hide()
         row.addStretch(1)
         pop.body.addLayout(row)
         row = QHBoxLayout()
@@ -831,7 +840,7 @@ class MainWindow(WorkspaceMixin, CaptureMixin, QMainWindow):
     def _apply_device_to_config(self) -> None:
         data = self.input_combo.currentData()
         self.engine.config.device = int(data) if data is not None else None
-        self.engine.config.exclusive = self.exclusive_check.isChecked()
+        self.engine.config.exclusive = sys.platform != "darwin" and self.exclusive_check.isChecked()
 
     def _refresh_ports(self, initial: bool = False) -> None:
         """Re-query MIDI ports. Keeps the current selection if it still exists,

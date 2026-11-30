@@ -236,7 +236,7 @@ def recommend_calibration(measurements: dict, current_gain_db: float = 0.0) -> d
         gain = max(-6.0, min(24.0, current_gain_db + (-24.0 - float(np.median(levels)))))
         out["input_gain_db"] = round(gain, 1)
         if gain >= 18.0:
-            out["warnings"].append("Your voice arrives very quietly - move closer to the mic or raise its level in Windows.")
+            out["warnings"].append("Your voice arrives very quietly - move closer to the mic or raise its input level in your system settings.")
     if "noise" in measurements:
         floor = measurements["noise"]["floor_db"] + (gain - current_gain_db)  # floor at the NEW gain
         out["gate_db"] = round(max(-70.0, min(-30.0, floor + 10.0)), 1)
@@ -367,7 +367,7 @@ class Engine:
         # holds it); the user still gets audio, and a notice says what it cost.
         attempts = []
         rates = list(dict.fromkeys([cfg.samplerate, 48000, 44100]))
-        modes = [cfg.exclusive, False] if (api == "Windows WASAPI" and cfg.exclusive) else [cfg.exclusive]
+        modes = ([True, False] if cfg.exclusive else [False]) if api == "Windows WASAPI" else [False]
         for excl in modes:
             for sr in rates:
                 attempts.append((excl, sr))

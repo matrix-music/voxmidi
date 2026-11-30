@@ -8,6 +8,7 @@ sounddevice through `sd()` here.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 
 _sd = None
@@ -16,7 +17,8 @@ _sd = None
 def sd():
     global _sd
     if _sd is None:
-        os.environ.setdefault("SD_ENABLE_ASIO", "1")
+        if sys.platform == "win32":
+            os.environ.setdefault("SD_ENABLE_ASIO", "1")
         import sounddevice
         _sd = sounddevice
     return _sd
@@ -74,6 +76,10 @@ def default_input() -> InputDevice | None:
     s = sd()
     devices = list_inputs()
     for api in s.query_hostapis():
+        if api["name"] == "Core Audio":
+            for d in devices:
+                if d.index == api["default_input_device"]:
+                    return d
         if api["name"] == "Windows WASAPI" and api["default_input_device"] >= 0:
             for d in devices:
                 if d.index == api["default_input_device"]:

@@ -9,6 +9,7 @@ exception is the GUI scale, which Qt can only apply at start-up (the dialog offe
 from __future__ import annotations
 
 import logging
+import sys
 
 from PyQt6.QtCore import QLocale, QTimer
 from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
@@ -108,7 +109,10 @@ class SettingsDialog(QDialog):
         self.exclusive_check = ToggleSwitch("Exclusive mode (WASAPI)")
         self.exclusive_check.setChecked(host.exclusive_check.isChecked())
         self.exclusive_check.toggled.connect(self._on_exclusive)
-        f.addRow("", self.exclusive_check)
+        if sys.platform != "darwin":
+            f.addRow("", self.exclusive_check)
+        else:
+            self.exclusive_check.hide()
 
         self.buffer_combo = SegmentedSwitch()
         for n in BLOCK_SIZES:

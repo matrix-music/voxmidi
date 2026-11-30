@@ -10,6 +10,7 @@ and `panic()` additionally blasts CC 120/123 on all 16 channels.
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from typing import Protocol
@@ -17,6 +18,8 @@ from typing import Protocol
 import mido
 
 PREFERRED_PORT_HINTS = ("voxmidi", "loopmidi")
+MAC_VIRTUAL_PORT = "VoxMIDI (Virtual MIDI)"
+MAC_SOURCE_NAME = "VoxMIDI"
 
 
 class _Port(Protocol):
@@ -26,7 +29,10 @@ class _Port(Protocol):
 
 def list_ports() -> list[str]:
     try:
-        return list(mido.get_output_names())
+        names = list(mido.get_output_names())
+        if sys.platform == "darwin":
+            names.insert(0, MAC_VIRTUAL_PORT)
+        return list(dict.fromkeys(names))
     except Exception:
         return []
 
@@ -54,6 +60,8 @@ class MidiOut:
 
     @classmethod
     def open(cls, name: str) -> "MidiOut":
+        if sys.platform == "darwin" and name == MAC_VIRTUAL_PORT:
+            return cls(mido.open_output(MAC_SOURCE_NAME, virtual=True), name)
         return cls(mido.open_output(name), name)
 
     @property

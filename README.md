@@ -1,5 +1,9 @@
 # VoxMIDI
 
+## Experimental macOS port (Apple Silicon)
+
+This fork includes a native ARM64 build tested on macOS Ventura 13.4. The original Windows workflow remains available. See [macOS build and usage instructions](docs/macos.md).
+
 Turn your voice into MIDI. Sing a melody, beatbox a beat, or go "ooo" and "aaa" to sweep a
 filter. VoxMIDI listens to your mic and plays your DAW in real time.
 

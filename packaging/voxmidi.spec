@@ -5,6 +5,7 @@ Build with tools/build_exe.ps1 (it sets the D: work/dist/cache folders). Run by 
     python -m PyInstaller --noconfirm --workpath build --distpath dist packaging/voxmidi.spec
 """
 from pathlib import Path
+import sys
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
@@ -15,6 +16,7 @@ ROOT = Path(SPECPATH).resolve().parent            # SPECPATH = the folder holdin
 KIT_WAVS = sorted((ROOT / "voxmidi" / "sounds" / "kit").glob("*.wav"))
 datas = [(str(w), "voxmidi/sounds/kit") for w in KIT_WAVS]
 datas += [(str(ROOT / "voxmidi" / "ui" / "assets" / n), "voxmidi/ui/assets") for n in ("voxmidi.ico", "voxmidi.png")]
+datas += [(str(ROOT / "LICENSE"), ".")]
 datas += collect_data_files("_sounddevice_data")   # the PortAudio DLLs (also the ASIO build the app enables)
 
 binaries = collect_dynamic_libs("rtmidi")          # python-rtmidi's extension (+ its bundled DLLs, if any)
@@ -91,7 +93,8 @@ exe = EXE(
     strip=False,
     upx=False,                  # UPX breaks Qt/numba DLLs and slows start-up
     console=False,              # windowed: no console window (see voxmidi.app.prepare_frozen_runtime)
-    icon=str(ROOT / "voxmidi" / "ui" / "assets" / "voxmidi.ico"),
+    icon=str(ROOT / "build" / "voxmidi.icns") if sys.platform == "darwin" else str(ROOT / "voxmidi" / "ui" / "assets" / "voxmidi.ico"),
+    target_arch="arm64" if sys.platform == "darwin" else None,
     disable_windowed_traceback=False,
 )
 coll = COLLECT(
@@ -102,3 +105,17 @@ coll = COLLECT(
     upx=False,
     name="VoxMIDI",
 )
+
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name="VoxMIDI.app",
+        icon=str(ROOT / "build" / "voxmidi.icns"),
+        bundle_identifier="org.voxmidi.experimental",
+        info_plist={
+            "NSMicrophoneUsageDescription": "VoxMIDI uses your microphone to convert your voice into MIDI and play instruments.",
+            "NSHighResolutionCapable": True,
+            "LSMinimumSystemVersion": "13.0",
+        },
+    )

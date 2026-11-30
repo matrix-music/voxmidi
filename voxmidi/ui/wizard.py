@@ -10,6 +10,7 @@ All engine access goes through `host.engine` and the `setup_*` methods of the ma
 from __future__ import annotations
 
 import logging
+import sys
 import time
 
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal
@@ -44,6 +45,11 @@ LOOPMIDI_HTML = (
     "<li>Press <b>Refresh</b> here.</li>"
     "</ol>"
 )
+
+
+if sys.platform == "darwin":
+    LOOPMIDI_HTML = ("<b>MIDI output unavailable.</b> Refresh and select VoxMIDI (Virtual MIDI), "
+                    "or use the built-in sounds without a DAW.")
 
 
 def hz_note(hz: float) -> str:
@@ -233,8 +239,9 @@ class DevicesPage(QWizardPage):
         f = QFormLayout()
         f.addRow("Microphone", self.input_combo)
         v.addLayout(f)
-        self.mic_tip = _label(MIC_TIP + " The entry shows the driver in brackets: WASAPI works everywhere, "
-                              "WDM-KS and ASIO can be faster.", DIM)
+        driver_tip = (" Audio uses native Core Audio." if sys.platform == "darwin" else
+                      " The entry shows the driver in brackets: WASAPI works everywhere, WDM-KS and ASIO can be faster.")
+        self.mic_tip = _label(MIC_TIP + driver_tip, DIM)
         v.addWidget(self.mic_tip)
 
         box = QGroupBox("MIDI output")

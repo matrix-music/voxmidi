@@ -296,7 +296,12 @@ def run_self_check(report_path: Path | None = None, audio: bool = False) -> int:
     def qt_plugins():
         from PyQt6.QtCore import QLibraryInfo
         plugins = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath))
-        need = [plugins / "platforms" / "qwindows.dll", plugins / "styles" / "qmodernwindowsstyle.dll"]
+        if sys.platform == "darwin":
+            need = [plugins / "platforms" / "libqcocoa.dylib"]
+        elif sys.platform == "win32":
+            need = [plugins / "platforms" / "qwindows.dll", plugins / "styles" / "qmodernwindowsstyle.dll"]
+        else:
+            need = [plugins / "platforms" / "libqxcb.so"]
         missing = [str(p) for p in need if not p.is_file()]
         if missing:
             raise FileNotFoundError("missing " + ", ".join(missing))

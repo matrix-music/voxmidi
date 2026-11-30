@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import tempfile
+import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QLocale, QPointF, Qt
@@ -178,8 +179,8 @@ WARN_BG, WARN_LINE = _ph("warn_bg"), _ph("warn_line")
 BG, CARD, SINK = WINDOW, PANEL, RECESS
 ACCENT, ACCENT_WEAK = PRIMARY, PRIMARY_WEAK
 
-FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI"]
-MONO_FAMILIES = ["Cascadia Mono", "Consolas"]
+FONT_FAMILIES = ["Helvetica Neue", "Helvetica"] if sys.platform == "darwin" else ["Segoe UI Variable Text", "Segoe UI"]
+MONO_FAMILIES = ["Menlo", "Monaco"] if sys.platform == "darwin" else ["Cascadia Mono", "Consolas"]
 BODY_PX = 14
 
 _current = DEFAULT_THEME
