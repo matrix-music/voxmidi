@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import sys
 import threading
 import time
 from dataclasses import dataclass, replace
@@ -54,7 +55,7 @@ class EngineConfig:
     device: int | None = None  # sounddevice index; None = system default
     input_channel: int = 0
     samplerate: int = 48000
-    blocksize: int = 128
+    blocksize: int = 64 if sys.platform == "darwin" else 128
     hop: int = 128
     exclusive: bool = False  # WASAPI exclusive mode
     input_gain_db: float = 0.0  # software gain before analysis (calibration sets it)
@@ -63,6 +64,7 @@ class EngineConfig:
     melody_channel: int = 0  # MIDI channel 0-15 (shown to users as 1-16)
     trigger_channel: int = 9  # MIDI channel 10, the General MIDI drum channel
     chord_channel: int = 1  # MIDI channel 2
+    prefer_native_rate: bool = True  # CoreAudio only: avoid unnecessary sample-rate conversion
 
 
 @dataclass(frozen=True)
@@ -338,7 +340,10 @@ class Engine:
             notice = (f"Exclusive mode refused by this device; using shared mode "
                       f"({stream.latency * 1000:.0f} ms input buffer). Try the WDM-KS entry for lower latency.")
         elif not notice and sr != cfg.samplerate:
-            notice = f"Device runs at {sr} Hz instead of {cfg.samplerate} Hz."
+            if api == "Core Audio" and cfg.prefer_native_rate:
+                notice = f"Core Audio is using {sr} Hz for lower input latency."
+            else:
+                notice = f"Device runs at {sr} Hz instead of {cfg.samplerate} Hz."
         self._finish_start(stream, sr, api, excl, notice)
 
     def _wasapi_twin(self, device: int | None) -> int | None:
@@ -367,12 +372,21 @@ class Engine:
         # holds it); the user still gets audio, and a notice says what it cost.
         attempts = []
         rates = list(dict.fromkeys([cfg.samplerate, 48000, 44100]))
+        if api == "Core Audio" and cfg.prefer_native_rate:
+            native = int(dev_info.get("default_samplerate") or cfg.samplerate)
+            rates = list(dict.fromkeys([native, *rates]))
         modes = ([True, False] if cfg.exclusive else [False]) if api == "Windows WASAPI" else [False]
+        # PortAudio's CoreAudio "low" preset can select an unexpectedly large
+        # host buffer. Request 1 ms without changing global device parameters;
+        # the hardware still determines the achievable latency. Fall back to
+        # the conventional preset if the explicit request is unsupported.
+        latencies = (0.001, "low") if api == "Core Audio" else ("low",)
         for excl in modes:
-            for sr in rates:
-                attempts.append((excl, sr))
+            for latency in latencies:
+                for sr in rates:
+                    attempts.append((excl, sr, latency))
         stream, last_exc, used = None, None, None
-        for excl, sr in attempts:
+        for excl, sr, latency in attempts:
             extra, channels, cb_ch = None, ch + 1, ch
             if api == "Windows WASAPI":
                 extra = s.WasapiSettings(exclusive=excl, auto_convert=not excl)
@@ -380,7 +394,7 @@ class Engine:
                 extra, channels, cb_ch = s.AsioSettings(channel_selectors=[ch]), 1, 0
             try:
                 stream = s.InputStream(device=device, channels=channels, samplerate=sr,
-                                       blocksize=cfg.blocksize, dtype="float32", latency="low",
+                                       blocksize=cfg.blocksize, dtype="float32", latency=latency,
                                        extra_settings=extra, callback=self._callback)
                 used = (excl, sr, cb_ch)
                 break

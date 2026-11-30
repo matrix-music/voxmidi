@@ -673,3 +673,43 @@ def test_invalid_scale_is_rejected_without_killing_the_engine():
     with pytest.raises(ValueError):
         eng.set_key(KeySettings(root=0, scale="Natural Minor"))
     assert eng.key.scale == "Chromatic"
+
+
+def test_coreaudio_prefers_native_rate_and_explicit_latency(install_sd, engines):
+    fake = install_sd(hostapi="Core Audio")
+    original = fake.query_devices
+    fake.query_devices = lambda *a, **kw: {**original(*a, **kw), "default_samplerate": 44100.0}
+    eng, _, _ = engines(EngineConfig(blocksize=64))
+    eng.start()
+    assert fake.stream.kwargs["samplerate"] == 44100
+    assert fake.stream.kwargs["blocksize"] == 64
+    assert fake.stream.kwargs["latency"] == 0.001
+    assert fake.stream.kwargs["extra_settings"] is None
+    assert eng.snapshot().samplerate == 44100
+    assert "lower input latency" in eng.snapshot().notice
+
+
+def test_coreaudio_low_latency_fallback(install_sd, engines):
+    fake = install_sd(hostapi="Core Audio", fail=lambda kw: kw["latency"] != "low")
+    eng, _, _ = engines(EngineConfig(blocksize=128))
+    eng.start()
+    assert fake.attempts[0]["latency"] == 0.001
+    assert fake.stream.kwargs["latency"] == "low"
+    assert fake.stream.kwargs["blocksize"] == 128
+
+
+def test_coreaudio_explicit_rate_preference(install_sd, engines):
+    fake = install_sd(hostapi="Core Audio")
+    eng, _, _ = engines(EngineConfig(samplerate=44100, prefer_native_rate=False))
+    eng.start()
+    assert fake.stream.kwargs["samplerate"] == 44100
+    assert fake.stream.kwargs["latency"] == 0.001
+
+
+def test_windows_latency_policy_is_unchanged(install_sd, engines):
+    fake = install_sd()
+    eng, _, _ = engines(EngineConfig(samplerate=48000, blocksize=128))
+    eng.start()
+    assert fake.stream.kwargs["latency"] == "low"
+    assert fake.stream.kwargs["samplerate"] == 48000
+    assert fake.stream.kwargs["blocksize"] == 128
